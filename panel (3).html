@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nico IPTV — Panel</title>
+  <style>
+    :root { --bg:#07101d; --panel:#0e1c31; --card:#152844; --accent:#1d6fe8; --sky:#38bdf8; --text:#eaf2ff; --muted:#95b0cf; --ok:#16a34a; --bad:#dc2626; --warn:#d97706; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); padding:1.25rem; }
+    .hidden { display:none !important; }
+    .login-box { max-width:410px; margin:3.5rem auto; background:var(--panel); padding:1.65rem; border-radius:24px; border:2px solid #285085; box-shadow:0 18px 42px rgba(0,0,0,.42); display:flex; flex-direction:column; gap:.75rem; }
+    .brand-badge { display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .8rem; border-radius:14px; background:#132a4a; border:1px solid #2f62a3; color:var(--sky); font-weight:900; font-size:.82rem; letter-spacing:.08em; width:max-content; }
+    .wrap { max-width:1160px; margin:0 auto; display:flex; flex-direction:column; gap:1rem; }
+    .card { background:var(--panel); padding:1.15rem; border-radius:22px; border:1px solid #224370; }
+    .row { display:flex; gap:.55rem; flex-wrap:wrap; align-items:center; }
+    input, select, button, textarea { padding:.68rem .85rem; border-radius:14px; border:1px solid #2a4f80; background:#07101d; color:var(--text); font-size:.92rem; }
+    input, select { flex:1; min-width:130px; }
+    button { background:var(--accent); border:none; font-weight:700; cursor:pointer; }
+    button.sec { background:#273f61; }
+    button.ok { background:var(--ok); }
+    button.bad { background:var(--bad); }
+    button.warn { background:var(--warn); }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; margin-top:.75rem; font-size:.87rem; min-width:860px; }
+    th, td { text-align:left; padding:.6rem .45rem; border-bottom:1px solid #1d3557; vertical-align:middle; }
+    .badge { padding:.22rem .58rem; border-radius:10px; font-size:.75rem; font-weight:700; display:inline-block; white-space:nowrap; }
+    .on { background:#14532d; color:#86efac; }
+    .off { background:#450a0a; color:#fca5a5; }
+    .sync-on { background:#0c4a6e; color:#7dd3fc; }
+    .sync-off { background:#334155; color:#cbd5e1; }
+    .role-admin { background:#1e3a8a; color:#bfdbfe; }
+    .role-seller { background:#334155; color:#e2e8f0; }
+    textarea { width:100%; font-family:ui-monospace,monospace; font-size:.82rem; margin-top:.45rem; }
+    .msg { color:#7dd3fc; font-size:.88rem; min-height:1.2rem; }
+    .err { color:#f87171; font-size:.88rem; min-height:1.2rem; }
+    .muted { color:var(--muted); font-size:.83rem; }
+    code { background:#132a4a; padding:.1rem .35rem; border-radius:6px; color:#bae6fd; font-size:.82rem; }
+  </style>
+</head>
+<body>
+  <section id="loginView" class="login-box">
+    <span class="brand-badge">NICO IPTV</span>
+    <h2 style="margin:0">Acceso al Panel</h2>
+    <p class="muted" style="margin:0">Creá códigos con su lista M3U y conectalos directo con <strong>app.html</strong>.</p>
+    <input id="loginUser" type="text" placeholder="Usuario" autocomplete="username" />
+    <input id="loginPass" type="password" placeholder="Contraseña" autocomplete="current-password" />
+    <button id="btnLogin" type="button">Entrar al panel</button>
+    <div id="loginErr" class="err"></div>
+  </section>
+
+  <div id="panelView" class="wrap hidden">
+    <section class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:.75rem">
+        <div class="row" style="gap:.7rem;margin:0">
+          <span class="brand-badge">NICO IPTV</span>
+          <div>
+            <h2 style="margin:0">Panel de Códigos y Listas M3U</h2>
+            <small class="muted">Sesión: <strong id="whoami"></strong> · <span id="syncBadge" class="badge sync-off">Solo local</span> · <span id="cableBadge" class="badge sync-off">Cable off</span></small>
+          </div>
+        </div>
+        <button id="btnLogout" class="bad" type="button">Cerrar sesión</button>
+      </div>
+
+      <div class="row">
+        <input id="clientName" type="text" placeholder="Nombre / cliente (ej. Juan)" />
+        <input id="customCode" type="text" placeholder="Código manual (opcional, ej. JUAN-01)" />
+        <input id="days" type="number" min="0" step="1" value="30" placeholder="Días (0 = sin límite)" style="max-width:175px" />
+        <input id="maxConn" type="number" min="1" step="1" value="1" placeholder="Conexiones máx." style="max-width:165px" title="Conexiones simultáneas permitidas" />
+      </div>
+      <p class="muted" style="margin:.38rem 0 0">
+        Pegá tu enlace M3U o M3U Plus (<code>get.php?username=...&password=...&type=m3u_plus</code>). Tocá <strong>Abrir App</strong> o <strong>Link</strong> para conectar el código, la lista y el límite de conexiones en <strong>app.html</strong>.
+      </p>
+
+      <div style="margin-top:.75rem">
+        <label style="display:block;margin-bottom:.35rem;color:var(--muted);font-size:.86rem">
+          URL de lista M3U / M3U Plus / Xtream
+        </label>
+        <div class="row">
+          <input id="m3uUrlInput" type="text" placeholder="http://servidor:8080/get.php?username=USER&password=PASS&type=m3u_plus" />
+          <button id="btnGen" class="ok" type="button">Generar código</button>
+        </div>
+      </div>
+
+      <div id="msg" class="msg" style="margin-top:.55rem"></div>
+    </section>
+
+    <section id="sellersSection" class="card hidden">
+      <h3 style="margin:0 0 .5rem">Usuarios que pueden crear códigos (Solo Admin)</h3>
+      <div class="row">
+        <input id="newUserName" type="text" placeholder="Nombre (ej. Juan Pérez)" />
+        <input id="newUser" type="text" placeholder="Usuario (ej. JUAN)" />
+        <input id="newPass" type="text" placeholder="Contraseña" />
+        <input id="newUserDays" type="number" min="0" step="1" value="30" placeholder="Días (0 = sin límite)" style="max-width:165px" />
+        <select id="newRole" style="max-width:160px">
+          <option value="seller" selected>Vendedor</option>
+          <option value="admin">Admin</option>
+        </select>
+        <button id="btnAddUser" class="ok" type="button">Crear usuario</button>
+      </div>
+      <div id="userSummary" class="muted" style="margin-top:.45rem"></div>
+      <div class="table-wrap">
+        <table style="min-width:360px">
+          <thead>
+            <tr><th>Nombre</th><th>Usuario</th><th>Contraseña</th><th>Vencimiento</th><th>Creado por</th><th>Lista</th><th>Estado</th><th>Acciones</th></tr>
+          </thead>
+          <tbody id="userRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between">
+        <strong>Códigos visibles (<span id="count">0</span>)</strong>
+        <div class="row" style="margin:0">
+          <button id="btnExport" class="sec" type="button">Descargar codes.json</button>
+          <button id="btnCopy" class="sec" type="button">Copiar JSON</button>
+          <button id="btnClear" class="bad hidden" type="button">Borrar todo</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>Código</th>
+              <th>Lista M3U asignada</th>
+              <th>Conexiones</th>
+              <th>Creado por</th>
+              <th>Estado</th>
+              <th>Vencimiento</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+
+      <div id="jsonBlock" class="hidden" style="display:none !important"></div>
+    </section>
+
+    <section class="card">
+      <h3 style="margin:0 0 .45rem">Conexión global (Panel ↔ App en la nube)</h3>
+      <p class="muted" style="margin:0 0 .55rem">
+        Pegá tu URL pública de JSON/Firebase (ej. <code>https://TU-PROYECTO-default-rtdb.firebaseio.com/panel.json</code>). Podés copiar el <strong>Link de App con Sync</strong> para que el cliente entre ya conectado.
+      </p>
+      <div class="row">
+        <input id="syncUrl" type="url" placeholder="https://TU-PROYECTO-default-rtdb.firebaseio.com/panel.json" />
+        <button id="btnPush" class="ok" type="button">Subir todo</button>
+        <button id="btnPull" class="sec" type="button">Traer todo</button>
+        <button id="btnCopyAppSync" class="sec" type="button">Copiar Link App</button>
+        <button id="btnCopyClientBase" class="sec" type="button">Copiar Link Invitados</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const DEFAULT_USERS = [{ user: "MANI", pass: "MANI2", role: "admin" }];
+    const STORAGE_KEY = "m3u_panel_codes_v1";
+    const USERS_KEY = "m3u_panel_users_v1";
+    const SYNC_KEY = "m3u_panel_sync_url_v1";
+    const AUTH_KEY = "m3u_panel_session_v2";
+    const APP_FILE = "app.html";
+    const APP_CODE_KEY = "m3u_app_code_v3";
+    const CACHE_PREFIX = "m3u_cache_fast_v1_";
+
+    let codes = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let users = JSON.parse(localStorage.getItem(USERS_KEY) || "null") || [...DEFAULT_USERS];
+    let session = JSON.parse(sessionStorage.getItem(AUTH_KEY) || "null");
+
+    const loginView = document.getElementById("loginView");
+    const panelView = document.getElementById("panelView");
+    const loginErr = document.getElementById("loginErr");
+    const syncUrlEl = document.getElementById("syncUrl");
+    const syncBadge = document.getElementById("syncBadge");
+    const m3uUrlInput = document.getElementById("m3uUrlInput");
+    syncUrlEl.value = localStorage.getItem(SYNC_KEY) || "";
+
+    const msg = (t) => { document.getElementById("msg").textContent = t; };
+    const isAdmin = () => session && session.role === "admin";
+
+    function normalizeCode(raw) {
+      return String(raw || "").trim().toUpperCase();
+    }
+
+    function normalizeSyncUrl(raw) {
+      let u = String(raw || "").trim();
+      if (!u) return "";
+      if (/^https?:\/\/[a-z0-9-]+\.firebaseio\.com\/?$/i.test(u) || /^https?:\/\/[a-z0-9-]+-default-rtdb\.[a-z0-9.-]+\.firebaseio\.com\/?$/i.test(u)) {
+        u = u.replace(/\/+$/, "") + "/panel.json";
+      }
+      return u;
+    }
+
+    function getUserStatus(u) {
+      if (u && u.active === false) return { label: "OFF", cls: "off", expired: false };
+      if (u && u.expires_at && Date.now() > Date.parse(u.expires_at)) {
+        return { label: "VENCIDO", cls: "off", expired: true };
+      }
+      return { label: "ACTIVO", cls: "on", expired: false };
+    }
+
+    function formatDateShort(iso) {
+      if (!iso) return "Sin límite";
+      const t = Date.parse(iso);
+      return Number.isNaN(t) ? "Sin límite" : new Date(t).toLocaleDateString();
+    }
+
+    function payload() { return { codes, users, updated_at: new Date().toISOString() }; }
+
+    function updateSyncBadge() {
+      const hasUrl = !!normalizeSyncUrl(syncUrlEl.value);
+      syncBadge.textContent = hasUrl ? "Sync global activa" : "Solo local";
+      syncBadge.className = "badge " + (hasUrl ? "sync-on" : "sync-off");
+    }
+
+    const CABLE_CHANNEL = "nico_iptv_cable_v1";
+    const cableBc = ("BroadcastChannel" in window) ? new BroadcastChannel(CABLE_CHANNEL) : null;
+    let cableTimer = null;
+
+    function broadcastCable(eventName) {
+      const snap = { event: eventName, ...payload(), syncUrl: normalizeSyncUrl(syncUrlEl.value) };
+      try { cableBc?.postMessage(snap); } catch {}
+    }
+
+    function setCableStatus(text, isOn) {
+      const el = document.getElementById("cableBadge");
+      if (!el) return;
+      el.textContent = text;
+      el.className = "badge " + (isOn ? "sync-on" : "sync-off");
+    }
+
+    async function pullFromCloud(silent = false) {
+      const url = normalizeSyncUrl(syncUrlEl.value);
+      if (!url) return false;
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        const nextCodes = Array.isArray(data) ? data : (data.codes || []);
+        const nextUsers = (Array.isArray(data.users) && data.users.length) ? data.users : users;
+        const prevSig = JSON.stringify({ codes, users });
+        const nextSig = JSON.stringify({ codes: nextCodes, users: nextUsers });
+        codes = nextCodes;
+        users = nextUsers;
+        saveLocal();
+        if (prevSig !== nextSig && session) renderAll();
+        setCableStatus("Cable activo · Nube OK", true);
+        if (!silent) msg("Datos traídos desde la nube.");
+        return true;
+      } catch {
+        setCableStatus("Cable local · Sin nube", false);
+        if (!silent) msg("Error de red o CORS al traer.");
+        return false;
+      }
+    }
+
+    function startCableLoop() {
+      if (cableTimer) clearInterval(cableTimer);
+      setCableStatus("Cable listo", true);
+      if (normalizeSyncUrl(syncUrlEl.value)) {
+        pullFromCloud(true);
+      }
+      cableTimer = setInterval(() => {
+        if (session && normalizeSyncUrl(syncUrlEl.value)) {
+          pullFromCloud(true);
+        }
+      }, 15000);
+    }
+
+    window.addEventListener("storage", (e) => {
+      if (!session) return;
+      if (e.key === STORAGE_KEY || e.key === USERS_KEY) {
+        codes = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        users = JSON.parse(localStorage.getItem(USERS_KEY) || "null") || [...DEFAULT_USERS];
+        renderAll();
+        setCableStatus("Cable activo · Sincronizado", true);
+      }
+    });
+
+    if (cableBc) {
+      cableBc.onmessage = (ev) => {
+        if (!session || !ev || !ev.data) return;
+        if (Array.isArray(ev.data.codes)) codes = ev.data.codes;
+        if (Array.isArray(ev.data.users) && ev.data.users.length) users = ev.data.users;
+        saveLocal();
+        renderAll();
+        setCableStatus("Cable activo · En vivo", true);
+      };
+    }
+
+    function saveLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(codes));
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+      broadcastCable("save");
+    }
+
+    async function autoPush(okText, localText) {
+      const url = normalizeSyncUrl(syncUrlEl.value);
+      if (!url) { msg(localText); return; }
+      try {
+        const res = await fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload())
+        });
+        msg(res.ok ? okText : `${localText} (pero falló la subida automática)`);
+      } catch {
+        msg(`${localText} (error de red/CORS al subir)`);
+      }
+    }
+
+    function buildAppLink(item) {
+      const cleanCode = normalizeCode(item.code);
+      const params = new URLSearchParams({ code: cleanCode });
+      if (item.m3u_url) params.set("m3u", item.m3u_url);
+      if (item.name) params.set("name", item.name);
+      const maxConn = Math.max(1, parseInt(item.max_connections || 1, 10) || 1);
+      params.set("conn", String(maxConn));
+      const syncUrl = normalizeSyncUrl(syncUrlEl.value);
+      if (syncUrl) params.set("sync", syncUrl);
+      return `${APP_FILE}?${params.toString()}`;
+    }
+
+    function applySession() {
+      if (!session) {
+        panelView.classList.add("hidden");
+        loginView.classList.remove("hidden");
+        return;
+      }
+      loginView.classList.add("hidden");
+      panelView.classList.remove("hidden");
+      document.getElementById("whoami").textContent = `${session.user} (${session.role === "admin" ? "Admin" : "Vendedor"})`;
+      document.getElementById("sellersSection").classList.toggle("hidden", !isAdmin());
+      document.getElementById("btnClear").classList.toggle("hidden", !isAdmin());
+      updateSyncBadge();
+      renderAll();
+      startCableLoop();
+    }
+
+    function buildCode(name) {
+      const clean = (name || "VIP").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 6) || "VIP";
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let part = "";
+      for (let i = 0; i < 4; i++) part += chars[Math.floor(Math.random() * chars.length)];
+      return `${clean}-${part}`;
+    }
+
+    function normalizeM3uUrl(raw) { return String(raw || "").trim(); }
+    function isValidM3uUrl(raw) { return /^https?:\/\/\S+/i.test(String(raw || "").trim()); }
+
+    function renderUsers() {
+      if (!isAdmin()) return;
+      const tbody = document.getElementById("userRows");
+      tbody.innerHTML = "";
+
+      let activeCount = 0;
+      let expiredCount = 0;
+      let offCount = 0;
+
+      users.forEach((u, idx) => {
+        const st = getUserStatus(u);
+        if (st.expired) expiredCount++;
+        else if (u.active === false) offCount++;
+        else activeCount++;
+
+        const listUrl = String(u.m3u_url || "").trim();
+        const listShort = listUrl ? (listUrl.length > 34 ? listUrl.slice(0, 34) + "..." : listUrl) : "Sin lista";
+
+        const tr = document.createElement("tr");
+        const createdBy = u.created_by || (session ? session.user : "MANI");
+        tr.innerHTML = `
+          <td>${u.name || "-"}</td>
+          <td><strong>${u.user}</strong></td>
+          <td><code>${u.pass || "-"}</code></td>
+          <td>${formatDateShort(u.expires_at)}</td>
+          <td>${createdBy}</td>
+          <td class="muted" title="${listUrl.replace(/"/g, "&quot;")}">${listShort}</td>
+          <td><span class="badge ${st.cls}">${st.label}</span></td>
+          <td class="row" style="margin:0;gap:.35rem"></td>
+        `;
+        const actions = tr.lastElementChild;
+
+        const btnRenew = document.createElement("button");
+        btnRenew.type = "button";
+        btnRenew.className = "sec";
+        btnRenew.textContent = "+30d";
+        btnRenew.onclick = async () => {
+          const base = u.expires_at && Date.parse(u.expires_at) > Date.now() ? Date.parse(u.expires_at) : Date.now();
+          users[idx].expires_at = new Date(base + 30 * 86400000).toISOString();
+          users[idx].active = true;
+          saveLocal();
+          renderUsers();
+          await autoPush(`Usuario ${u.user} renovado (+30 días) y sincronizado.`, `Usuario ${u.user} renovado (+30 días).`);
+        };
+
+        const btnToggle = document.createElement("button");
+        btnToggle.type = "button";
+        btnToggle.className = u.active === false ? "ok" : "warn";
+        btnToggle.textContent = u.active === false ? "On" : "Off";
+        btnToggle.disabled = u.user === "MANI";
+        btnToggle.onclick = async () => {
+          users[idx].active = u.active === false ? true : false;
+          saveLocal();
+          renderUsers();
+          await autoPush(`Estado de ${u.user} actualizado y sincronizado.`, `Estado de ${u.user} actualizado.`);
+        };
+
+        const btnDel = document.createElement("button");
+        btnDel.type = "button";
+        btnDel.className = "bad";
+        btnDel.textContent = "Eliminar";
+        btnDel.disabled = u.user === "MANI";
+        btnDel.onclick = async () => {
+          users.splice(idx, 1);
+          saveLocal();
+          renderUsers();
+          await autoPush(`Usuario ${u.user} eliminado y sincronizado.`, `Usuario ${u.user} eliminado.`);
+        };
+
+        const btnList = document.createElement("button");
+        btnList.type = "button";
+        btnList.className = "sec";
+        btnList.textContent = "Lista";
+        btnList.onclick = async () => {
+          const nextList = prompt("Lista M3U / M3U Plus para este usuario:", u.m3u_url || "");
+          if (nextList === null) return;
+          users[idx].m3u_url = nextList.trim();
+          saveLocal();
+          renderUsers();
+          await autoPush(`Lista de ${u.user} actualizada y sincronizada.`, `Lista de ${u.user} actualizada.`);
+        };
+        actions.append(btnList, btnRenew, btnToggle, btnDel);
+        tbody.appendChild(tr);
+      });
+
+      const sumEl = document.getElementById("userSummary");
+      if (sumEl) {
+        sumEl.textContent = `Resumen: ${activeCount} activos · ${expiredCount} vencidos · ${offCount} desactivados`;
+      }
+    }
+
+    function renderCodes() {
+      const visible = isAdmin() ? codes : codes.filter((c) => (c.created_by || "MANI") === session.user);
+      document.getElementById("count").textContent = visible.length;
+
+      const tbody = document.getElementById("rows");
+      tbody.innerHTML = "";
+
+      visible.forEach((item) => {
+        const realIdx = codes.indexOf(item);
+        const tr = document.createElement("tr");
+        const expText = item.expires_at ? new Date(item.expires_at).toLocaleDateString() : "Sin límite";
+        const maxConn = Math.max(1, parseInt(item.max_connections || 1, 10) || 1);
+        const urlShort = item.m3u_url
+          ? (item.m3u_url.length > 38 ? item.m3u_url.slice(0, 38) + "..." : item.m3u_url)
+          : "Sin lista";
+
+        tr.innerHTML = `
+          <td>${item.name || "-"}</td>
+          <td><strong>${item.code}</strong></td>
+          <td class="muted" title="${item.m3u_url || ""}">${urlShort}</td>
+          <td><span class="badge sync-on">${maxConn} conn</span></td>
+          <td>${item.created_by || "MANI"}</td>
+          <td><span class="badge ${item.active ? "on" : "off"}">${item.active ? "ACTIVO" : "OFF"}</span></td>
+          <td>${expText}</td>
+          <td class="row" style="margin:0;gap:.35rem"></td>
+        `;
+        const actions = tr.lastElementChild;
+
+        const btnOpenApp = document.createElement("button");
+        btnOpenApp.type = "button";
+        btnOpenApp.className = "ok";
+        btnOpenApp.textContent = "Abrir App";
+        btnOpenApp.onclick = () => {
+          const cleanCode = normalizeCode(item.code);
+          localStorage.setItem(APP_CODE_KEY, cleanCode);
+          const syncUrl = normalizeSyncUrl(syncUrlEl.value);
+          if (syncUrl) localStorage.setItem(SYNC_KEY, syncUrl);
+          window.location.href = buildAppLink(item);
+        };
+
+        const btnCopyLink = document.createElement("button");
+        btnCopyLink.type = "button";
+        btnCopyLink.className = "sec";
+        btnCopyLink.textContent = "Link";
+        btnCopyLink.onclick = () => {
+          const rel = buildAppLink(item);
+          const full = new URL(rel, window.location.href).href;
+          navigator.clipboard?.writeText(full);
+          msg(`Link directo copiado para ${item.code}.`);
+        };
+
+        const btnConn = document.createElement("button");
+        btnConn.type = "button";
+        btnConn.className = "sec";
+        btnConn.textContent = "Conn";
+        btnConn.onclick = async () => {
+          const nextConn = prompt("Conexiones simultáneas permitidas (1, 2, 3...):", String(maxConn));
+          if (nextConn === null) return;
+          const parsed = parseInt(nextConn, 10);
+          if (Number.isNaN(parsed) || parsed < 1) return msg("Ingresá un número de conexiones válido (1 o mayor).");
+          codes[realIdx].max_connections = parsed;
+          saveLocal();
+          renderCodes();
+          await autoPush(`Conexiones de ${item.code} actualizadas a ${parsed} y sincronizadas.`, `Conexiones de ${item.code} actualizadas a ${parsed}.`);
+        };
+
+        const btnEditUrl = document.createElement("button");
+        btnEditUrl.type = "button";
+        btnEditUrl.className = "sec";
+        btnEditUrl.textContent = "URL";
+        btnEditUrl.onclick = async () => {
+          const nextUrl = prompt("Nueva URL M3U / M3U Plus (get.php?...):", item.m3u_url || "");
+          if (nextUrl === null) return;
+          const clean = normalizeM3uUrl(nextUrl);
+          if (clean && !isValidM3uUrl(clean)) return msg("La URL debe empezar con http:// o https://");
+          codes[realIdx].m3u_url = clean;
+          localStorage.removeItem(CACHE_PREFIX + normalizeCode(item.code));
+          saveLocal();
+          renderCodes();
+          await autoPush(`URL actualizada para ${item.code} y sincronizada.`, `URL actualizada para ${item.code}.`);
+        };
+
+        const btnToggle = document.createElement("button");
+        btnToggle.type = "button";
+        btnToggle.className = item.active ? "warn" : "ok";
+        btnToggle.textContent = item.active ? "Off" : "On";
+        btnToggle.onclick = async () => {
+          codes[realIdx].active = !codes[realIdx].active;
+          saveLocal();
+          renderCodes();
+          await autoPush(`Estado de ${item.code} sincronizado.`, `Estado de ${item.code} actualizado.`);
+        };
+
+        const btnCopyCode = document.createElement("button");
+        btnCopyCode.type = "button";
+        btnCopyCode.className = "sec";
+        btnCopyCode.textContent = "Copiar";
+        btnCopyCode.onclick = () => {
+          navigator.clipboard?.writeText(item.code);
+          msg(`Código copiado: ${item.code}`);
+        };
+
+        const btnDel = document.createElement("button");
+        btnDel.type = "button";
+        btnDel.className = "bad";
+        btnDel.textContent = "X";
+        btnDel.onclick = async () => {
+          const removed = codes[realIdx].code;
+          codes.splice(realIdx, 1);
+          localStorage.removeItem(CACHE_PREFIX + normalizeCode(removed));
+          saveLocal();
+          renderCodes();
+          await autoPush(`Código ${removed} eliminado y sincronizado.`, `Código ${removed} eliminado.`);
+        };
+
+        actions.append(btnOpenApp, btnCopyLink, btnConn, btnEditUrl, btnToggle, btnCopyCode, btnDel);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderAll() { renderUsers(); renderCodes(); }
+
+    async function generateCodeDirect() {
+      if (!session) return;
+      const m3u_url = normalizeM3uUrl(m3uUrlInput.value);
+      if (!m3u_url || !isValidM3uUrl(m3u_url)) {
+        msg("Pegá una URL M3U o M3U Plus válida (que empiece con http:// o https://).");
+        return;
+      }
+
+      const name = document.getElementById("clientName").value.trim() || "Cliente";
+      const manual = normalizeCode(document.getElementById("customCode").value);
+      const rawDays = document.getElementById("days").value.trim();
+      const days = rawDays === "" ? 0 : parseInt(rawDays, 10);
+      if (Number.isNaN(days) || days < 0) {
+        msg("Ingresá un número de días válido (0 o mayor).");
+        return;
+      }
+
+      const rawConn = document.getElementById("maxConn").value.trim();
+      const max_connections = rawConn === "" ? 1 : parseInt(rawConn, 10);
+      if (Number.isNaN(max_connections) || max_connections < 1) {
+        msg("Ingresá un límite de conexiones válido (1 o mayor).");
+        return;
+      }
+
+      const code = manual || buildCode(name);
+      if (codes.some((c) => normalizeCode(c.code) === code)) {
+        msg(`El código ${code} ya existe.`);
+        return;
+      }
+
+      const expires_at = days > 0 ? new Date(Date.now() + days * 86400000).toISOString() : null;
+      codes.unshift({ name, code, active: true, expires_at, created_by: session.user, m3u_url, max_connections });
+      document.getElementById("customCode").value = "";
+      m3uUrlInput.value = "";
+      saveLocal();
+      renderCodes();
+
+      await autoPush(
+        `Código ${code} (${max_connections} conn) creado y sincronizado con la app.`,
+        `Código ${code} (${max_connections} conn) creado. Tocá "Abrir App" o copiá el "Link".`
+      );
+    }
+
+    document.getElementById("btnGen").onclick = () => { generateCodeDirect(); };
+
+    document.getElementById("btnLogin").onclick = () => {
+      const u = document.getElementById("loginUser").value.trim().toUpperCase();
+      const p = document.getElementById("loginPass").value;
+      const found = users.find((x) => x.user.toUpperCase() === u && x.pass === p);
+      if (!found) { loginErr.textContent = "Usuario o contraseña incorrectos."; return; }
+      const st = getUserStatus(found);
+      if (st.expired) { loginErr.textContent = "Ese usuario está vencido. Pedile al admin que lo renueve."; return; }
+      if (found.active === false) { loginErr.textContent = "Ese usuario está desactivado."; return; }
+      loginErr.textContent = "";
+      document.getElementById("loginPass").value = "";
+      session = { user: found.user, role: found.role };
+      sessionStorage.setItem(AUTH_KEY, JSON.stringify(session));
+      applySession();
+    };
+
+    document.getElementById("loginPass").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") document.getElementById("btnLogin").click();
+    });
+
+    document.getElementById("btnLogout").onclick = () => {
+      session = null;
+      sessionStorage.removeItem(AUTH_KEY);
+      applySession();
+    };
+
+    document.getElementById("btnAddUser").onclick = async () => {
+      if (!isAdmin()) return;
+      const user = document.getElementById("newUser").value.trim().toUpperCase();
+      const pass = document.getElementById("newPass").value;
+      const role = document.getElementById("newRole").value;
+      if (!user || !pass) return msg("Completá usuario y contraseña.");
+      if (users.some((x) => x.user.toUpperCase() === user)) return msg("Ese usuario ya existe.");
+      const rawDays = (document.getElementById("newUserDays")?.value || "0").trim();
+      const days = rawDays === "" ? 0 : parseInt(rawDays, 10);
+      const expires_at = !Number.isNaN(days) && days > 0 ? new Date(Date.now() + days * 86400000).toISOString() : null;
+      const name = (document.getElementById("newUserName")?.value || "").trim() || user;
+      users.push({ name, user, pass, role, created_by: session.user, active: true, expires_at });
+      document.getElementById("newUserName").value = "";
+      document.getElementById("newUser").value = "";
+      document.getElementById("newPass").value = "";
+      saveLocal();
+      renderUsers();
+      await autoPush(`Usuario ${user} creado y sincronizado.`, `Usuario ${user} creado (${role}).`);
+    };
+
+    document.getElementById("btnExport").onclick = () => {
+      const blob = new Blob([JSON.stringify({ codes }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "codes.json";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    };
+
+    document.getElementById("btnCopy").onclick = () => {
+      navigator.clipboard?.writeText(JSON.stringify({ codes }, null, 2));
+      msg("JSON de códigos copiado.");
+    };
+
+    document.getElementById("btnClear").onclick = async () => {
+      if (!isAdmin()) return;
+      if (!confirm("¿Seguro que querés borrar todos los códigos?")) return;
+      codes = [];
+      saveLocal();
+      renderCodes();
+      await autoPush("Lista vaciada y sincronizada.", "Lista vaciada.");
+    };
+
+    syncUrlEl.onchange = () => {
+      const clean = normalizeSyncUrl(syncUrlEl.value);
+      localStorage.setItem(SYNC_KEY, clean);
+      updateSyncBadge();
+      startCableLoop();
+      broadcastCable("sync_url");
+    };
+
+    document.getElementById("btnCopyAppSync").onclick = () => {
+      const syncUrl = normalizeSyncUrl(syncUrlEl.value);
+      const base = new URL(APP_FILE, window.location.href);
+      if (syncUrl) base.searchParams.set("sync", syncUrl);
+      navigator.clipboard?.writeText(base.href);
+      msg(syncUrl ? "Link de app con sincronización copiado." : "Link base de app copiado (sin URL de sync).");
+    };
+
+    document.getElementById("btnCopyClientBase").onclick = () => {
+      const syncUrl = normalizeSyncUrl(syncUrlEl.value);
+      if (!syncUrl) return msg("Primero pegá tu URL de Firebase/JSON en Conexión global.");
+      const base = new URL(APP_FILE, window.location.href);
+      base.searchParams.set("sync", syncUrl);
+      navigator.clipboard?.writeText(base.href);
+      msg("Link para invitados copiado: solo tienen que escribir el código que creaste.");
+    };
+
+    document.getElementById("btnPush").onclick = async () => {
+      const url = normalizeSyncUrl(syncUrlEl.value);
+      if (!url) return msg("Poné una URL de sincronización primero.");
+      localStorage.setItem(SYNC_KEY, url);
+      updateSyncBadge();
+      try {
+        const res = await fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload())
+        });
+        msg(res.ok ? "Códigos y usuarios subidos a la nube." : "Error al subir.");
+      } catch { msg("Error de red o CORS al subir."); }
+    };
+
+    document.getElementById("btnPull").onclick = async () => {
+      const url = normalizeSyncUrl(syncUrlEl.value);
+      if (!url) return msg("Poné una URL de sincronización primero.");
+      localStorage.setItem(SYNC_KEY, url);
+      updateSyncBadge();
+      await pullFromCloud(false);
+    };
+
+    applySession();
+  </script>
+</body>
+</html>
